@@ -1,0 +1,64 @@
+name: Scan wedding photos
+
+on:
+  workflow_dispatch:
+    inputs:
+      folder:
+        description: Google Drive folder link (shared as "Anyone with the link")
+        required: true
+      mode:
+        description: "new = only new photos, full = start over"
+        default: new
+        type: choice
+        options: [new, full]
+
+permissions:
+  contents: read
+  actions: write   # lets a run start the next run when 6 h is not enough
+
+concurrency:
+  group: face-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scanner/requirements.txt
+
+      - run: pip install -r scanner/requirements.txt
+
+      - name: Cache face models
+        id: models
+        uses: actions/cache@v4
+        with:
+          path: models
+          key: buffalo_l-v1
+
+      - name: Download face models (InsightFace buffalo_l)
+        if: steps.models.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p models
+          curl -sSL -o buffalo_l.zip https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip
+          unzip -j -o buffalo_l.zip det_10g.onnx w600k_r50.onnx -d models
+          rm buffalo_l.zip
+
+      - name: Scan
+        run: python scanner/scan.py
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          INDEX_REPO: ${{ vars.INDEX_REPO || 'Anushthan31/wedding-face-index' }}
+          FOLDER: ${{ inputs.folder }}
+          MODE: ${{ inputs.mode }}
+          MODEL_DIR: models
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}

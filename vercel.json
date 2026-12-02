@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "outputDirectory": "public",
+  "functions": {
+    "api/search.py": { "maxDuration": 60, "memory": 2048, "includeFiles": "lib/**", "excludeFiles": "{scanner/**,.github/**,public/**}" },
+    "api/photo.py": { "maxDuration": 30, "includeFiles": "lib/**", "excludeFiles": "{scanner/**,.github/**,public/**}" },
+    "api/admin.py": { "maxDuration": 30, "includeFiles": "lib/**", "excludeFiles": "{scanner/**,.github/**,public/**}" }
+  }
+}
