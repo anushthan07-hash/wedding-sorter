@@ -64,6 +64,9 @@
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; }
   .stat { background: #fffaf2; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
   .stat b { display: block; font-size: 22px; } .stat span { font-size: 12px; color: var(--muted); }
+  .cam { margin-top: 10px; }
+  .cam video { width: 100%; border-radius: 14px; background: #000; transform: scaleX(-1); display: block; }
+  #pickrow .btn { margin-top: 10px; padding: 11px 12px; font-size: 15px; }
   .hidden { display: none !important; }
   footer { text-align: center; font-size: 13px; color: var(--muted); padding: 10px 0 30px; }
   footer a { color: var(--muted); }
@@ -91,9 +94,20 @@
 
       <label class="f">Your selfie</label>
       <label class="drop" id="drop1">
-        <span>📸<br><b>Take or upload a selfie</b><br><small>Face the camera, good light, no sunglasses</small></span>
-        <input id="file1" type="file" accept="image/*" capture="user">
+        <span>📸<br><b>Your selfie appears here</b><br><small>Face the camera, good light, no sunglasses</small></span>
+        <input id="file1" type="file" accept="image/*">
       </label>
+      <div class="cam hidden" id="cam">
+        <video id="video" autoplay playsinline muted></video>
+        <div class="row">
+          <button class="btn" id="snap" type="button">📸 Capture</button>
+          <button class="btn ghost" id="camclose" type="button">Cancel</button>
+        </div>
+      </div>
+      <div class="row" id="pickrow">
+        <button class="btn" id="takebtn" type="button">📷 Take selfie</button>
+        <button class="btn ghost" id="upbtn" type="button">⬆️ Upload a photo</button>
+      </div>
 
       <details>
         <summary>Add a second photo of you (finds more)</summary>
@@ -187,16 +201,52 @@ async function shrink(file, max = 1024) {
   c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
   return c.toDataURL("image/jpeg", 0.9);
 }
+function showPicked(n, dataUrl) {
+  picked[n] = dataUrl;
+  $("drop" + n).querySelector("span")?.remove();
+  let img = $("drop" + n).querySelector("img");
+  if (!img) { img = document.createElement("img"); $("drop" + n).prepend(img); }
+  img.src = dataUrl;
+}
 for (const n of [1, 2]) {
   $("file" + n).addEventListener("change", async e => {
     const f = e.target.files[0]; if (!f) return;
-    picked[n] = await shrink(f);
-    $("drop" + n).querySelector("span")?.remove();
-    let img = $("drop" + n).querySelector("img");
-    if (!img) { img = document.createElement("img"); $("drop" + n).prepend(img); }
-    img.src = picked[n];
+    showPicked(n, await shrink(f));
   });
 }
+
+// ---------- webcam selfie (works on laptops and phones) ----------
+let stream = null;
+function stopCam() {
+  stream?.getTracks().forEach(t => t.stop()); stream = null;
+  $("cam").classList.add("hidden"); $("pickrow").classList.remove("hidden"); $("drop1").classList.remove("hidden");
+}
+$("upbtn").onclick = () => $("file1").click();
+$("takebtn").onclick = async () => {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    // very old browsers: fall back to the phone's own camera picker
+    $("file1").setAttribute("capture", "user"); $("file1").click(); return;
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 } }, audio: false });
+    $("video").srcObject = stream;
+    $("cam").classList.remove("hidden"); $("pickrow").classList.add("hidden"); $("drop1").classList.add("hidden");
+  } catch (e) {
+    $("gmsg").textContent = "📷 Couldn't open the camera (" + (e.name === "NotAllowedError" ? "permission was blocked" : e.message)
+      + "). You can upload a photo instead.";
+    $("gmsg").classList.add("err");
+  }
+};
+$("snap").onclick = () => {
+  const v = $("video"), s = Math.min(1, 1024 / Math.max(v.videoWidth, v.videoHeight));
+  const c = document.createElement("canvas");
+  c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s);
+  // saved un-mirrored (like the wedding photos); only the live preview is mirrored
+  c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+  showPicked(1, c.toDataURL("image/jpeg", 0.9));
+  stopCam();
+};
+$("camclose").onclick = stopCam;
 $("gpw").value = sessionStorage.getItem("gpw") || "";
 
 // ---------- search ----------
