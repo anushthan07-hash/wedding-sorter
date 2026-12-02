@@ -74,7 +74,6 @@ def continue_in_new_job():
 
 
 def main():
-    api.create_repo(REPO, repo_type="dataset", private=True, exist_ok=True)
     engine = FaceEngine(os.environ.get("MODEL_DIR", "models"))
 
     index = FaceIndex()
