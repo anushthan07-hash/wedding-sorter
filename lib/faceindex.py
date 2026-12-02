@@ -136,7 +136,13 @@ def hf_download(repo, name, token, dest=None, timeout=300):
                     f.write(chunk)
             return dest
     except urllib.error.HTTPError as e:
-        if e.code in (401, 404):
+        if e.code in (401, 403) and not token:
+            raise RuntimeError("HF_TOKEN is not set") from e
+        if e.code in (401, 403):
+            raise RuntimeError(
+                f"Hugging Face refused HF_TOKEN (HTTP {e.code}) for {repo}. "
+                "Check the token is valid and can read this private dataset.") from e
+        if e.code == 404:
             return None
         raise
 

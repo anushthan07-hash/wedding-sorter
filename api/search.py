@@ -38,7 +38,10 @@ def _engine():
             dest = os.path.join(mdir, name)
             if not os.path.exists(dest):
                 if not hf_download(REPO, "models/" + name, env("HF_TOKEN"), dest + ".part"):
-                    raise RuntimeError(f"Face model {name} missing from the dataset")
+                    raise RuntimeError(
+                        f"Could not get face model {name} from {REPO}. Either HF_TOKEN in Vercel "
+                        "can't see this private dataset (wrong token, or a fine-grained token "
+                        "without read access to it) or INDEX_REPO is wrong.")
                 os.replace(dest + ".part", dest)
         _state["engine"] = FaceEngine(mdir)
     return _state["engine"]
